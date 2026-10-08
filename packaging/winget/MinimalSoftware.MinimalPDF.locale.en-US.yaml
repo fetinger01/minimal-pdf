@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+# template: scripts/fill-manifests.ps1 fills every __TOKEN__ from the published GitHub Release.
+
+PackageIdentifier: MinimalSoftware.MinimalPDF
+PackageVersion: __VERSION__
+PackageLocale: en-US
+Publisher: Federico Etinger
+PublisherUrl: https://minimalsoftware.org
+PublisherSupportUrl: https://github.com/fetinger01/minimal-pdf/issues
+PrivacyUrl: https://github.com/fetinger01/minimal-pdf#privacy
+Author: Federico Etinger
+PackageName: Minimal PDF
+PackageUrl: https://minimalsoftware.org/pdf
+License: MIT
+LicenseUrl: https://github.com/fetinger01/minimal-pdf/blob/main/LICENSE
+Copyright: Copyright (c) 2026 Federico Etinger
+CopyrightUrl: https://github.com/fetinger01/minimal-pdf/blob/main/LICENSE
+ShortDescription: A PDF viewer for Windows where the window is the page.
+Description: |-
+  Minimal PDF is a free, open-source, read-only PDF viewer with no title bar, toolbar, menus, scrollbars or settings.
+  Windows' own thin border is the only frame. Zoom with Ctrl and the wheel and turn pages with the arrow keys.
+  It never writes to the PDFs you open. Pages are drawn by the PDF engine built into Windows,
+  and the app makes no network connections.
+Moniker: minimal-pdf
+Tags:
+  - pdf
+  - pdf-viewer
+  - pdf-reader
+  - viewer
+  - reader
+  - minimal
+  - open-source
+ReleaseNotesUrl: __RELEASE_URL__
+InstallationNotes: Minimal PDF needs the Microsoft .NET Desktop Runtime 10, which winget installs as a dependency.
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

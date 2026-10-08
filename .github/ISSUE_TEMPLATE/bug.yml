@@ -1,0 +1,64 @@
+name: Bug report
+description: Something in Minimal PDF doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please don't attach private documents; a description of the PDF is usually enough.
+        Security problems go through private reporting instead: see [SECURITY.md](https://github.com/fetinger01/minimal-pdf/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Minimal PDF version
+      description: The version on the release you downloaded, or in Settings → Apps.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options:
+        - Installer (MinimalPdf-Setup)
+        - Portable zip
+        - winget
+        - Scoop
+        - Chocolatey
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and processor
+      description: Settings → System → About shows both.
+      placeholder: "Windows 11 24H2, x64"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, including any message or badge text.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a 40-page scanned PDF
+        2. Zoom in with Ctrl + wheel
+        3. Drag across a line of text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: pdf
+    attributes:
+      label: About the PDF
+      description: Page count, whether it is scanned, encrypted or read-only, and which app made it. Link a public copy if one shows the problem.

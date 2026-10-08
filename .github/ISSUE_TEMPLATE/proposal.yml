@@ -1,0 +1,49 @@
+name: Proposal
+description: Suggest a change to how Minimal PDF behaves.
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Minimal PDF follows seven rules, listed in [CONTRIBUTING.md](https://github.com/fetinger01/minimal-pdf/blob/main/CONTRIBUTING.md). Every proposal starts with the same question.
+  - type: dropdown
+    id: adds-to-window
+    attributes:
+      label: Does this add anything to the window?
+      description: A button, bar, panel, menu, permanent indicator or anything else that stays on screen counts.
+      options:
+        - No, nothing is added to the window
+        - Yes, something is added to the window
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The proposal
+      description: Describe the gesture, key or behavior. If something is added to the window, say what it is and why nothing else would work.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: The seven rules
+      description: Tick every rule the proposal keeps.
+      options:
+        - label: Zero chrome
+        - label: Native frame only
+        - label: Every action is a gesture or a key
+        - label: Feedback is transient
+        - label: No configuration
+        - label: No dependencies, no network of its own
+        - label: Crisp by construction
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

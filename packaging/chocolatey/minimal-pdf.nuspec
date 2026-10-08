@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- template: scripts/fill-manifests.ps1 fills every __TOKEN__ from the published GitHub Release. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>minimal-pdf</id>
+    <version>__VERSION__</version>
+    <packageSourceUrl>https://github.com/fetinger01/minimal-pdf/tree/main/packaging/chocolatey</packageSourceUrl>
+    <owners>Federico Etinger</owners>
+    <title>Minimal PDF</title>
+    <authors>Federico Etinger</authors>
+    <projectUrl>https://minimalsoftware.org/pdf</projectUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/fetinger01/minimal-pdf@main/assets/minimal-pdf.png</iconUrl>
+    <copyright>Copyright (c) 2026 Federico Etinger</copyright>
+    <licenseUrl>https://github.com/fetinger01/minimal-pdf/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>https://github.com/fetinger01/minimal-pdf</projectSourceUrl>
+    <docsUrl>https://github.com/fetinger01/minimal-pdf#readme</docsUrl>
+    <bugTrackerUrl>https://github.com/fetinger01/minimal-pdf/issues</bugTrackerUrl>
+    <tags>pdf pdf-viewer pdf-reader viewer reader minimal foss</tags>
+    <summary>A PDF viewer for Windows where the window is the page.</summary>
+    <description><![CDATA[Minimal PDF is a free, open-source, read-only PDF viewer for Windows where the window is the page: no title bar, toolbar, menus, scrollbars or settings. The thin border Windows draws around every window is the only frame.
+
+- Zoom with Ctrl and the mouse wheel, turn pages with the arrow keys, and move the window by dragging the grey area around the pages.
+- Read-only: it opens PDFs without ever writing to them.
+- Pages are drawn by the PDF engine built into Windows, at the exact pixel size of your screen.
+- No network access, no telemetry and no settings.
+
+## Package notes
+
+This package runs the official installer from GitHub Releases after checking its SHA-256. The installer sets Minimal PDF up for the account that runs Chocolatey and registers it under *Open with* for PDF files; Windows leaves the choice of default PDF app to you. The Microsoft .NET Desktop Runtime 10 comes from the `dotnet-10.0-desktopruntime` dependency. On Arm64 PCs the package uses the Arm64 installer, which fetches the Arm64 runtime itself when needed. Minimal PDF needs Windows 10 version 2004 (build 19041) or later; it does not install on Windows Server 2019 or older.
+]]></description>
+    <releaseNotes>__RELEASE_URL__</releaseNotes>
+    <dependencies>
+      <dependency id="dotnet-10.0-desktopruntime" version="10.0.0" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

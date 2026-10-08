@@ -1,0 +1,43 @@
+{
+    "version": "__VERSION__",
+    "description": "A PDF viewer for Windows where the window is the page: no title bar, toolbar, menus, scrollbars or settings.",
+    "homepage": "https://minimalsoftware.org/pdf",
+    "license": "MIT",
+    "notes": [
+        "Minimal PDF needs the Microsoft .NET Desktop Runtime 10. If it is not installed yet, run:",
+        "winget install --id Microsoft.DotNet.DesktopRuntime.10 --exact"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "__URL_PORTABLE_X64__",
+            "hash": "__SHA256_PORTABLE_X64__"
+        },
+        "arm64": {
+            "url": "__URL_PORTABLE_ARM64__",
+            "hash": "__SHA256_PORTABLE_ARM64__"
+        }
+    },
+    "bin": "MinimalPdf.exe",
+    "shortcuts": [
+        [
+            "MinimalPdf.exe",
+            "Minimal PDF"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/fetinger01/minimal-pdf"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/fetinger01/minimal-pdf/releases/download/v$version/MinimalPdf-portable-x64.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/fetinger01/minimal-pdf/releases/download/v$version/MinimalPdf-portable-arm64.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
+        }
+    }
+}

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.12.0.schema.json
+# template: scripts/fill-manifests.ps1 fills every __TOKEN__ from the published GitHub Release.
+
+PackageIdentifier: MinimalSoftware.MinimalPDF
+PackageVersion: __VERSION__
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.12.0

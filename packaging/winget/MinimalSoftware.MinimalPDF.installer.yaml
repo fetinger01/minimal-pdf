@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+# template: scripts/fill-manifests.ps1 fills every __TOKEN__ from the published GitHub Release.
+# template: Inno installers use winget's built-in Inno switches; the portable zips hold MinimalPdf.exe at their root.
+
+PackageIdentifier: MinimalSoftware.MinimalPDF
+PackageVersion: __VERSION__
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.19041.0
+InstallerLocale: en-US
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+FileExtensions:
+  - pdf
+Dependencies:
+  PackageDependencies:
+    - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.10
+ReleaseDate: '__RELEASE_DATE__'
+Installers:
+  - Architecture: x64
+    InstallerType: inno
+    Scope: user
+    InstallerUrl: __URL_SETUP_X64__
+    InstallerSha256: __SHA256_SETUP_X64__
+    ProductCode: '{5361DD15-1105-41BF-8FE2-C65D8DE5349B}_is1'
+    AppsAndFeaturesEntries:
+      - DisplayName: Minimal PDF
+        Publisher: Federico Etinger
+        ProductCode: '{5361DD15-1105-41BF-8FE2-C65D8DE5349B}_is1'
+  - Architecture: arm64
+    InstallerType: inno
+    Scope: user
+    InstallerUrl: __URL_SETUP_ARM64__
+    InstallerSha256: __SHA256_SETUP_ARM64__
+    ProductCode: '{5361DD15-1105-41BF-8FE2-C65D8DE5349B}_is1'
+    AppsAndFeaturesEntries:
+      - DisplayName: Minimal PDF
+        Publisher: Federico Etinger
+        ProductCode: '{5361DD15-1105-41BF-8FE2-C65D8DE5349B}_is1'
+  - Architecture: x64
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: MinimalPdf.exe
+        PortableCommandAlias: minimalpdf
+    InstallerUrl: __URL_PORTABLE_X64__
+    InstallerSha256: __SHA256_PORTABLE_X64__
+    Commands:
+      - minimalpdf
+  - Architecture: arm64
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: MinimalPdf.exe
+        PortableCommandAlias: minimalpdf
+    InstallerUrl: __URL_PORTABLE_ARM64__
+    InstallerSha256: __SHA256_PORTABLE_ARM64__
+    Commands:
+      - minimalpdf
+ManifestType: installer
+ManifestVersion: 1.12.0

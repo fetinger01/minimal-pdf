@@ -1,0 +1,131 @@
+name: CI
+
+# Builds the x64 and Arm64 releases, portable zips and installers on every push and pull request,
+# then installs the x64 build on a fresh runner, opens a PDF with it and uninstalls it again.
+# Nothing is signed or published here; the files are kept for a week for testing.
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+      - 'packaging/**'
+      - 'assets/**'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+      - 'packaging/**'
+      - 'assets/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build MinimalPdf.exe, the portable zip and the installer
+        run: ./scripts/build.ps1 -Arch ${{ matrix.arch }} -Version "0.0.0-ci.${{ github.run_number }}"
+
+      - name: Check that the test harness still compiles
+        if: matrix.arch == 'x64'
+        run: dotnet build tests/harness/Harness.csproj --configuration Release --nologo
+
+      - name: Keep the build for a week
+        uses: actions/upload-artifact@v7
+        with:
+          name: minimal-pdf-ci-${{ matrix.arch }}
+          path: dist/release/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # Installs the build on a fresh runner, opens a PDF with it and uninstalls with the window still
+  # open: the x64 build on x64, the Arm64 build on Arm64. One more run is in a Windows container that
+  # never had the .NET Desktop Runtime, so that Setup has to download and run Microsoft's runtime
+  # installer, as on a new PC. Server Core has no desktop, so there the program is installed and
+  # removed but not opened.
+  install-test:
+    name: Install test, ${{ matrix.case }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: x64
+            os: windows-latest
+            arch: x64
+            container: false
+          - case: x64 where the runtime is missing
+            os: windows-latest
+            arch: x64
+            container: true
+          - case: Arm64
+            os: windows-11-arm
+            arch: arm64
+            container: false
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the build
+        uses: actions/download-artifact@v8
+        with:
+          name: minimal-pdf-ci-${{ matrix.arch }}
+          path: dist/release
+
+      # A runner that has the .NET Desktop Runtime 10 tests the usual install; one that lacks it lets
+      # Setup fetch Microsoft's installer, which runs without a prompt because the runner is elevated.
+      - name: Install, check, open a PDF, uninstall, check
+        if: ${{ !matrix.container }}
+        run: |
+          $setup = "dist/release/MinimalPdf-Setup-${{ matrix.arch }}.exe"
+          if (Test-Path "$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.App\10.*") { ./scripts/test-install.ps1 -Setup $setup }
+          else { ./scripts/test-install.ps1 -Setup $setup -WithoutRuntime }
+
+      - name: Install where the runtime is missing, check, uninstall, check
+        if: ${{ matrix.container }}
+        run: >
+          docker run --rm --volume "${{ github.workspace }}:C:\repo"
+          mcr.microsoft.com/windows/servercore:ltsc2025
+          powershell -NoProfile -ExecutionPolicy Bypass -File C:\repo\scripts\test-install.ps1
+          -Setup C:\repo\dist\release\MinimalPdf-Setup-x64.exe -WithoutRuntime -NoWindow

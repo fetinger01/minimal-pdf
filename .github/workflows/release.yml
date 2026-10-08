@@ -1,0 +1,303 @@
+name: Release
+
+# Push a tag such as v1.0.0 to build the release files for x64 and Arm64, sign them when signing
+# is configured, and open a draft GitHub Release. Publishing that draft later asks the website to
+# rebuild. docs/RELEASING.md has the full procedure.
+#
+# Release files, always these five:
+#   MinimalPdf-Setup-x64.exe      MinimalPdf-Setup-arm64.exe      Inno Setup installers
+#   MinimalPdf-portable-x64.zip   MinimalPdf-portable-arm64.zip   MinimalPdf.exe plus the license texts
+#   SHA256SUMS.txt                                                in sha256sum format
+#
+# Signing with Azure Artifact Signing switches on by itself once all six of these exist as
+# repository-level settings, under Settings > Secrets and variables > Actions:
+#   secrets    AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#   variables  AZURE_ARTIFACT_SIGNING_ENDPOINT, AZURE_ARTIFACT_SIGNING_ACCOUNT, AZURE_ARTIFACT_SIGNING_PROFILE
+# Until then every release is built unsigned and titled "unsigned early access".
+# The optional secret SITE_DEPLOY_HOOK, a Cloudflare Pages deploy hook URL, lets a published
+# release rebuild minimalsoftware.org.
+
+on:
+  push:
+    tags: ['v*']
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  preflight:
+    name: Read the tag, check signing
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      signing: ${{ steps.signing.outputs.enabled }}
+    steps:
+      - name: Read the version from the tag
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH, optionally with a suffix such as -rc.1."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building Minimal PDF $version"
+
+      - name: Check whether signing is configured
+        id: signing
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          names=(AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_ARTIFACT_SIGNING_ENDPOINT AZURE_ARTIFACT_SIGNING_ACCOUNT AZURE_ARTIFACT_SIGNING_PROFILE)
+          missing=()
+          for name in "${names[@]}"; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Signing is configured: the release files will be signed with Azure Artifact Signing."
+          elif [ "${#missing[@]}" -eq "${#names[@]}" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Signing is not configured, so this release is built unsigned and titled unsigned early access."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing is only partly configured, missing ${missing[*]}. Building unsigned early access."
+          fi
+
+  # The build steps run in exactly one of two jobs. "build" runs when signing is not configured and
+  # uses no environment, so unsigned releases need no setup. "build-signed" runs in the "release"
+  # environment, whose name is part of the Azure sign-in trust and can require your approval.
+  # YAML anchors keep the jobs identical: edit the steps in "build" only.
+  build:
+    name: Build ${{ matrix.arch }}, unsigned
+    needs: preflight
+    if: needs.preflight.outputs.signing != 'true'
+    runs-on: windows-latest
+    strategy: &build-strategy
+      fail-fast: true
+      matrix:
+        arch: [x64, arm64]
+    defaults: &build-defaults
+      run:
+        shell: pwsh
+    env: &build-env
+      VERSION: ${{ needs.preflight.outputs.version }}
+      SIGNING: ${{ needs.preflight.outputs.signing }}
+    steps: &build-steps
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish MinimalPdf.exe, framework-dependent single file
+        run: ./scripts/build.ps1 -Arch ${{ matrix.arch }} -Version $env:VERSION -Stage Publish
+
+      - name: Sign in to Azure with OpenID Connect
+        if: env.SIGNING == 'true'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign MinimalPdf.exe
+        if: env.SIGNING == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\dist\publish\${{ matrix.arch }}
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Minimal PDF
+          description-url: https://minimalsoftware.org
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+
+      - name: Build the portable zip and the installer
+        # build.ps1 uses the Inno Setup 6 preinstalled on windows-latest, 6.7.1 on the image of
+        # 2026-08-30, and installs a pinned 6.x with Chocolatey if an image ever lacks it.
+        run: ./scripts/build.ps1 -Arch ${{ matrix.arch }} -Version $env:VERSION -Stage Package
+
+      - name: Sign the installer
+        if: env.SIGNING == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\dist\release
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Minimal PDF Setup
+          description-url: https://minimalsoftware.org
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.arch }}
+          path: dist/release/*
+          if-no-files-found: error
+          retention-days: 3
+
+  build-signed:
+    name: Build ${{ matrix.arch }}, signed
+    needs: preflight
+    if: needs.preflight.outputs.signing == 'true'
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    strategy: *build-strategy
+    defaults: *build-defaults
+    env: *build-env
+    steps: *build-steps
+
+  release:
+    name: Draft the GitHub Release
+    needs: [preflight, build, build-signed]
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && (needs.build.result == 'success' || needs.build-signed.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.preflight.outputs.version }}
+      SIGNED: ${{ needs.preflight.outputs.signing }}
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: assets
+          merge-multiple: true
+
+      - name: Check the files and write SHA256SUMS.txt
+        working-directory: assets
+        run: |
+          expected=(MinimalPdf-Setup-x64.exe MinimalPdf-Setup-arm64.exe MinimalPdf-portable-x64.zip MinimalPdf-portable-arm64.zip)
+          for f in "${expected[@]}"; do
+            if [ ! -s "$f" ]; then echo "::error::Missing release file $f"; exit 1; fi
+          done
+          for f in *; do
+            case " ${expected[*]} " in
+              *" $f "*) ;;
+              *) echo "::error::Unexpected release file $f"; exit 1 ;;
+            esac
+          done
+          sha256sum "${expected[@]}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Write the release notes
+        run: |
+          # The single quotes keep the Markdown backticks literal.
+          # shellcheck disable=SC2016
+          {
+            if [ "$SIGNED" != "true" ]; then
+              echo '**Unsigned early access.** These files are not code-signed yet, so you are warned twice, by your browser and then by Windows. If your browser holds the download back as uncommon, choose **Keep**; in Edge, open the menu of the download, then **Keep**, **Show more** and **Keep anyway**. Windows SmartScreen then warns the first time you run a file: choose **More info**, then **Run anyway**. Compare the SHA-256 hashes below before you do. If Smart App Control is on, Windows blocks unsigned apps and offers no way past it; Minimal PDF will run there once releases are signed.'
+              echo
+            fi
+            echo '## Install'
+            echo
+            echo '- **Installer:** `MinimalPdf-Setup-x64.exe`, or `MinimalPdf-Setup-arm64.exe` on an Arm PC. It installs for your user account without admin rights and adds Minimal PDF to *Open with* for PDF files. If the Microsoft .NET Desktop Runtime 10 is missing, it downloads the installer for it from Microsoft and runs it, and Windows asks for administrator approval for that one step.'
+            echo '- **Portable:** `MinimalPdf-portable-x64.zip` or `MinimalPdf-portable-arm64.zip`. Unzip anywhere and run `MinimalPdf.exe`. It needs the [.NET Desktop Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0).'
+            echo
+            echo 'Minimal PDF is made for Windows 11. It should also run on Windows 10 version 2004 or later, but that has not been tested, and neither has a taskbar that hides itself. On a second display, at another scaling and turned upside down, the drawing and maximizing have been tested and nothing else. The Arm64 build is installed, opened and uninstalled on Arm64 by an automated test; it has not been used by hand yet.'
+            echo
+            echo '## SHA-256'
+            echo
+            echo '```'
+            cat assets/SHA256SUMS.txt
+            echo '```'
+          } > notes.md
+
+      - name: Create or update the draft release
+        run: |
+          title="Minimal PDF $VERSION"
+          if [ "$SIGNED" != "true" ]; then title="$title · unsigned early access"; fi
+          prerelease=()
+          if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
+          files=(assets/MinimalPdf-Setup-x64.exe assets/MinimalPdf-Setup-arm64.exe assets/MinimalPdf-portable-x64.zip assets/MinimalPdf-portable-arm64.zip assets/SHA256SUMS.txt)
+          state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null || echo none)
+          case "$state" in
+            none)
+              gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+                --title "$title" --notes-file notes.md "${prerelease[@]}"
+              ;;
+            true)
+              echo "A draft for $TAG already exists; replacing its files and notes."
+              gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md "${prerelease[@]}"
+              ;;
+            *)
+              echo "::error::Release $TAG is already published. Package managers pin its files by hash, so tag a new version instead."
+              exit 1
+              ;;
+          esac
+          url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq '.url')
+          echo "Draft release: $url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Draft release: $url"
+
+  notify-site:
+    name: Ask minimalsoftware.org to rebuild
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Call the Cloudflare Pages deploy hook
+        env:
+          SITE_DEPLOY_HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -z "$SITE_DEPLOY_HOOK" ]; then
+            echo "::notice::SITE_DEPLOY_HOOK is not set, so the website was not asked to rebuild."
+            exit 0
+          fi
+          curl --fail --silent --show-error --output /dev/null --request POST "$SITE_DEPLOY_HOOK"
+          echo "Asked Cloudflare Pages to rebuild minimalsoftware.org for $TAG."

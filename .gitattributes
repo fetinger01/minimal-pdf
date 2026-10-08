@@ -1,0 +1,32 @@
+# Normalize line endings in the repository; check text files out natively.
+* text=auto
+
+# Windows tools read these; keep CRLF in every working tree.
+*.cs        text eol=crlf
+*.csproj    text eol=crlf
+*.props     text eol=crlf
+*.targets   text eol=crlf
+*.sln       text eol=crlf
+*.manifest  text eol=crlf
+*.iss       text eol=crlf
+*.isl       text eol=crlf
+*.ps1       text eol=crlf
+*.psm1      text eol=crlf
+*.nuspec    text eol=crlf
+*.cmd       text eol=crlf
+*.bat       text eol=crlf
+
+# Unix tools read these.
+*.sh        text eol=lf
+
+# Binary files: never touch line endings. PDFs contain byte offsets.
+*.pdf       binary
+*.ico       binary
+*.png       binary
+*.jpg       binary
+*.gif       binary
+*.bmp       binary
+*.exe       binary
+*.dll       binary
+*.zip       binary
+*.nupkg     binary

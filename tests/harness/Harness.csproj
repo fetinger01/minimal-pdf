@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The test harness for Minimal PDF. It compiles the app's own source files, all but Program.cs,
+       into this program, opens the real window and measures it: the bitmaps against the device pixels
+       they fill, the screen against the engine's own render, the zoom anchor, the keys, broken files.
+       It reads the window's private fields by name, so a renamed field shows up here as a failure.
+       Run it with run.ps1. It opens windows and moves the pointer; leave the PC alone while it runs. -->
+  <PropertyGroup>
+    <AppDir Condition="'$(AppDir)' == ''">..\..</AppDir>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Harness</RootNamespace>
+    <AssemblyName>MinimalPdfHarness</AssemblyName>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <ApplicationManifest>$(AppDir)\app.manifest</ApplicationManifest>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+    <NoWarn>$(NoWarn);CS8600;CS8602;CS8604;CS8605</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(AppDir)\*.cs" Exclude="$(AppDir)\Program.cs" Link="App\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/fetinger01/minimal-pdf/security/advisories/new
+    about: Please report security problems privately, not as a public issue.
+  - name: Minimal PDF website
+    url: https://minimalsoftware.org
+    about: Downloads, controls and the privacy statement.
