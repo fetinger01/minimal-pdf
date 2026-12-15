@@ -214,21 +214,21 @@ internal sealed class DefaultGuide : Border
         canvas.Children.Add(pointer);
 
         // The film: seconds and values, in pairs. A value held is written twice.
-        Play(pointer, "Opacity", false, 0, 0, 0.3, 0, 0.5, 1, 4.3, 1, 4.6, 0, LoopSeconds, 0);
-        Play(pointer, "(UIElement.RenderTransform).(TranslateTransform.X)", true,
+        Play(pointer, Fade, false, 0, 0, 0.3, 0, 0.5, 1, 4.3, 1, 4.6, 0, LoopSeconds, 0);
+        Play(pointer, MoveX, true,
              0, rest.X, 0.5, rest.X, 1.2, onRow.X, 1.9, onRow.X, 2.5, onName.X, 3.1, onName.X, 3.6, onPill.X, LoopSeconds, onPill.X);
-        Play(pointer, "(UIElement.RenderTransform).(TranslateTransform.Y)", true,
+        Play(pointer, MoveY, true,
              0, rest.Y, 0.5, rest.Y, 1.2, onRow.Y, 1.9, onRow.Y, 2.5, onName.Y, 3.1, onName.Y, 3.6, onPill.Y, LoopSeconds, onPill.Y);
         Click(ring1, 1.25);
         Click(ring2, 2.55);
         Click(ring3, 3.65);
-        Play(list, "Opacity", false, 0, 0, 1.4, 0, 1.6, 1, 4.0, 1, 4.25, 0, LoopSeconds, 0);
-        Play(list, "(UIElement.RenderTransform).(TranslateTransform.Y)", true, 0, -4, 1.4, -4, 1.6, 0, LoopSeconds, 0);
-        Play(pick, "Opacity", false, 0, 0, 2.55, 0, 2.7, 1, 5.0, 1, 5.01, 0, LoopSeconds, 0);
-        Play(check, "Opacity", false, 0, 0, 2.7, 0, 2.85, 1, 5.0, 1, 5.01, 0, LoopSeconds, 0);
-        Play(pill, "Opacity", false, 0, 1, 3.65, 1, 3.75, 0.55, 3.9, 1, LoopSeconds, 1);
-        Play(other, "Opacity", false, 0, 1, 4.1, 1, 4.35, 0, 7.4, 0, 7.8, 1, LoopSeconds, 1);
-        Play(ours, "Opacity", false, 0, 0, 4.1, 0, 4.35, 1, 7.4, 1, 7.8, 0, LoopSeconds, 0);
+        Play(list, Fade, false, 0, 0, 1.4, 0, 1.6, 1, 4.0, 1, 4.25, 0, LoopSeconds, 0);
+        Play(list, MoveY, true, 0, -4, 1.4, -4, 1.6, 0, LoopSeconds, 0);
+        Play(pick, Fade, false, 0, 0, 2.55, 0, 2.7, 1, 5.0, 1, 5.01, 0, LoopSeconds, 0);
+        Play(check, Fade, false, 0, 0, 2.7, 0, 2.85, 1, 5.0, 1, 5.01, 0, LoopSeconds, 0);
+        Play(pill, Fade, false, 0, 1, 3.65, 1, 3.75, 0.55, 3.9, 1, LoopSeconds, 1);
+        Play(other, Fade, false, 0, 1, 4.1, 1, 4.35, 0, 7.4, 0, 7.8, 1, LoopSeconds, 1);
+        Play(ours, Fade, false, 0, 0, 4.1, 0, 4.35, 1, 7.4, 1, 7.8, 0, LoopSeconds, 0);
 
         // The picture the drawing rests on where it does not play: the row, with the choice made.
         if (!SystemParameters.ClientAreaAnimation) { other.Opacity = 0; ours.Opacity = 1; }
@@ -298,16 +298,23 @@ internal sealed class DefaultGuide : Border
 
     private void Click(Ellipse ring, double at)
     {
-        Play(ring, "Opacity", false, 0, 0, at, 0, at + 0.01, 0.5, at + 0.35, 0, LoopSeconds, 0);
-        Play(ring, "(UIElement.RenderTransform).(ScaleTransform.ScaleX)", false, 0, 0.3, at, 0.3, at + 0.35, 1, LoopSeconds, 1);
-        Play(ring, "(UIElement.RenderTransform).(ScaleTransform.ScaleY)", false, 0, 0.3, at, 0.3, at + 0.35, 1, LoopSeconds, 1);
+        Play(ring, Fade, false, 0, 0, at, 0, at + 0.01, 0.5, at + 0.35, 0, LoopSeconds, 0);
+        Play(ring, GrowX, false, 0, 0.3, at, 0.3, at + 0.35, 1, LoopSeconds, 1);
+        Play(ring, GrowY, false, 0, 0.3, at, 0.3, at + 0.35, 1, LoopSeconds, 1);
     }
+
+    // What the film moves, each a path of its own from the shape to the number.
+    private static PropertyPath Fade => new(OpacityProperty);
+    private static PropertyPath MoveX => new("(0).(1)", RenderTransformProperty, TranslateTransform.XProperty);
+    private static PropertyPath MoveY => new("(0).(1)", RenderTransformProperty, TranslateTransform.YProperty);
+    private static PropertyPath GrowX => new("(0).(1)", RenderTransformProperty, ScaleTransform.ScaleXProperty);
+    private static PropertyPath GrowY => new("(0).(1)", RenderTransformProperty, ScaleTransform.ScaleYProperty);
 
     /// <summary>
     /// Adds one track to the film: <paramref name="secondsAndValues"/> in pairs, joined by straight lines, or by
     /// lines that start and stop gently where <paramref name="glide"/> is set.
     /// </summary>
-    private void Play(DependencyObject target, string property, bool glide, params double[] secondsAndValues)
+    private void Play(DependencyObject target, PropertyPath property, bool glide, params double[] secondsAndValues)
     {
         var track = new DoubleAnimationUsingKeyFrames { Duration = _film.Duration };
         for (int i = 0; i + 1 < secondsAndValues.Length; i += 2)
@@ -319,7 +326,7 @@ internal sealed class DefaultGuide : Border
                 : new LinearDoubleKeyFrame(value, at));
         }
         Storyboard.SetTarget(track, target);
-        Storyboard.SetTargetProperty(track, new PropertyPath(property));
+        Storyboard.SetTargetProperty(track, property);
         _film.Children.Add(track);
     }
 
