@@ -11,7 +11,7 @@
 .PARAMETER Scenarios
     Comma-separated names, or all. The names are in the Scenarios table of Harness.cs:
     basic, fit, zoom, anchor, keys, hud, errors, rapid, close, big, mixed, long, memory, tops,
-    screen, mem2, edge, limit, scan, stripes.
+    screen, mem2, edge, limit, scan, stripes, guide.
 
 .PARAMETER AppDir
     The folder holding ViewerWindow.cs. Default: the repository root.
