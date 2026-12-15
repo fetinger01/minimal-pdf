@@ -715,6 +715,7 @@ internal static class Program
               new[] { line.Left, line.Top, line.Right, line.Bottom }.All(t => Math.Abs(t * v.Dpi - 1) < 0.001) && card.CornerRadius.TopLeft >= 8 && card.CornerRadius == new CornerRadius(card.CornerRadius.TopLeft),
               R(line.Left * v.Dpi) + " px");
         Check("guide: every line of the drawing is one device pixel wide", Descendants(card).OfType<Border>().All(b => b.BorderThickness == new Thickness(0) || Math.Abs(b.BorderThickness.Left * v.Dpi - 1) < 0.001));
+        Check("guide: the sentence begins Click here, on a mark of its own", Descendants(card).OfType<TextBlock>().Any(t => t.Text.StartsWith("Click here. ")) && Descendants(card).OfType<TextBlock>().Any(t => t.Text == "Click here" && t.Parent is Border b && b.Background != null));
         Check("guide: the type is light", Descendants(card).OfType<TextBlock>().All(t => t.FontWeight == FontWeights.Light));
         Check("guide: the card holds no button", !Descendants(card).Any(d => d is System.Windows.Controls.Primitives.ButtonBase));
         Check("guide: the hint in the middle still shows", v.Hint.Visibility == Visibility.Visible, v.HintText);

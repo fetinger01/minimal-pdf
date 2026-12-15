@@ -36,6 +36,7 @@ internal sealed class DefaultGuide : Border
     private static readonly Brush Quiet = Frozen(new SolidColorBrush(Color.FromRgb(0x5A, 0x5A, 0x5A)));
     private static readonly Brush Faint = Frozen(new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A)));
     private static readonly Brush Glass = Frozen(new SolidColorBrush(Color.FromArgb(0x4D, 0xFF, 0xFF, 0xFF)));
+    private static readonly Brush Mark = Frozen(new SolidColorBrush(Color.FromArgb(0x59, 0xE4, 0x67, 0x4A)));   // the coral of minimalsoftware.org, a third there
     private static readonly Brush Pick = Frozen(new SolidColorBrush(Color.FromArgb(0x14, 0x14, 0x14, 0x14)));
 
     private Storyboard _film = new();
@@ -91,15 +92,29 @@ internal sealed class DefaultGuide : Border
             FontSize = 15,
             Margin = new Thickness(0, 14, 0, 0),
         });
-        words.Children.Add(new TextBlock
+        // The sentence, with a mark behind its first words. The mark holds the same words, unseen, in the same
+        // type, so it is exactly as wide as they are; it reaches 3 DIPs past them on either side.
+        var sentence = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        sentence.Children.Add(new Border
+        {
+            Background = Mark,
+            CornerRadius = new CornerRadius(3),
+            Padding = new Thickness(3, 0, 3, 0),
+            Margin = new Thickness(-3, 1, 0, 0),
+            Height = 16,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = new TextBlock { Text = Here, Foreground = Brushes.Transparent, FontSize = 12.5 },
+        });
+        sentence.Children.Add(new TextBlock
         {
             Text = Steps,
             Foreground = Ink,
             FontSize = 12.5,
             TextWrapping = TextWrapping.Wrap,
             LineHeight = 18,
-            Margin = new Thickness(0, 4, 0, 0),
         });
+        words.Children.Add(sentence);
         words.Children.Add(new TextBlock
         {
             Text = "click or Enter  open it      Esc  hide",
@@ -115,9 +130,11 @@ internal sealed class DefaultGuide : Border
     /// <summary>Windows 11 has a page for each program, with one row for .pdf. Windows 10 has a list of file types.</summary>
     private static bool AppPage => Environment.OSVersion.Version.Build >= 22000;
 
+    private const string Here = "Click here";      // the first words of the sentence, which stand on a red mark
+
     private static string Steps => AppPage
-        ? "Click this card. On the Windows page that opens, choose .pdf, then Minimal PDF, then Set default."
-        : "Click this card. On the Windows page that opens, go to Choose default apps by file type, then choose .pdf and Minimal PDF.";
+        ? Here + ". On the Windows page that opens, choose .pdf, then Minimal PDF, then Set default."
+        : Here + ". On the Windows page that opens, go to Choose default apps by file type, then choose .pdf and Minimal PDF.";
 
     /// <summary>
     /// The page of Windows Settings where the default is chosen. On Windows 11 it is Minimal PDF's own page there,
