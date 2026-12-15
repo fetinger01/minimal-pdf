@@ -6,7 +6,7 @@ The whole path from an empty repository to a merged winget package. Sections 1 a
 
 ### 1.1 The app source
 
-The app is five files in the repository root: `MinimalPdf.csproj`, `app.manifest`, `app.ico`, `Program.cs` and `ViewerWindow.cs`. Release 1.0.0 ships this read-only viewer: it shows PDFs and never writes to them. Highlighting follows in 1.1.
+The app is six files in the repository root: `MinimalPdf.csproj`, `app.manifest`, `app.ico`, `Program.cs`, `ViewerWindow.cs` and `Guide.cs`. Release 1.0.0 ships this read-only viewer: it shows PDFs and never writes to them. Highlighting follows in 1.1.
 
 The build passes the assembly name and the product details, so the program comes out as `MinimalPdf.exe` whatever the project file says, and `app.ico` also becomes the installer's icon. `make-icon.ps1` regenerates `app.ico`; the build doesn't use it.
 
@@ -30,6 +30,7 @@ minimal-pdf/
   app.ico                  <- app
   Program.cs               <- app
   ViewerWindow.cs          <- app
+  Guide.cs                 <- app
   make-icon.ps1            regenerates app.ico
   LICENSE  THIRD-PARTY-NOTICES.md  README.md  CONTRIBUTING.md  SECURITY.md
 ```
@@ -99,6 +100,7 @@ The run takes about ten minutes.
 3. Test on a PC without the .NET Desktop Runtime 10, so that the download runs: Windows Sandbox, which Windows 11 Pro and Enterprise have and Home does not, a clean Windows 11 VM, or a second PC. On a PC that has the runtime, uninstall "Microsoft Windows Desktop Runtime - 10.0.x (x64)" in Settings → Apps first and let the installer put it back; that works only where the runtime came from its own installer, not where Visual Studio or the .NET SDK brought it. CI's install test covers the silent paths on a server image; this step is for what only a person sees.
    - Run `MinimalPdf-Setup-x64.exe`. Get past SmartScreen with **More info** → **Run anyway**. The Ready page lists the runtime, Windows asks for permission to install it, and Minimal PDF opens at the end.
    - Run it again on a fresh snapshot, press **Stop download** and answer **Yes**: Setup returns to the Ready page with nothing installed. Press **Install** again and the download starts over.
+   - On this first install the window opens with the card about the default PDF viewer in its top left corner, and its drawing plays. Click the card: Windows Settings opens on Minimal PDF's page, or on Default apps on Windows 10. Choose **.pdf**, **Minimal PDF** and **Set default**, come back to the window, and the card leaves with the badge "Now your PDF viewer". Run Setup once more over the install: the window opens without the card.
    - Right-click a PDF → **Open with** lists Minimal PDF.
    - Open a PDF, zoom and scroll through it, and close it. Its modified date in File Explorer stays the same.
    - Settings → Apps → Installed apps → Minimal PDF → Uninstall, once with a PDF still open in Minimal PDF: the window closes, and the Start menu entry, the *Open with* entry and the program folder disappear.

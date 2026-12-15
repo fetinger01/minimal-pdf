@@ -10,6 +10,7 @@
 ;   - adds a Start menu entry
 ;   - registers Minimal PDF under "Open with" for .pdf files in HKCU\Software\Classes and lists it in
 ;     Settings > Apps > Default apps; it never makes itself the default, which Windows leaves to the user
+;   - opens Minimal PDF at the end, after a first install with --welcome, so the window shows how to make it the default
 ;   - downloads and runs Microsoft's .NET Desktop Runtime 10 installer when that runtime is missing;
 ;     Microsoft installs the runtime for all users, so Windows asks for administrator approval for that step
 ;   - uninstalls cleanly: files, shortcut and every registry entry it created, closing the installed copy
@@ -148,7 +149,10 @@ Root: HKCU; Subkey: "Software\MinimalSoftware\MinimalPDF\Capabilities\FileAssoci
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Minimal PDF"; ValueData: "Software\MinimalSoftware\MinimalPDF\Capabilities"; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\MinimalPdf.exe"; Description: "{cm:LaunchProgram,Minimal PDF}"; Flags: nowait postinstall skipifsilent; Check: RuntimeReady
+; After a first install the window opens with a card that shows how to make Minimal PDF the default PDF
+; viewer, which Windows leaves to the user. An update opens the window as it always opens.
+Filename: "{app}\MinimalPdf.exe"; Parameters: "--welcome"; Description: "{cm:LaunchProgram,Minimal PDF}"; Flags: nowait postinstall skipifsilent; Check: RuntimeReady and FirstInstall
+Filename: "{app}\MinimalPdf.exe"; Description: "{cm:LaunchProgram,Minimal PDF}"; Flags: nowait postinstall skipifsilent; Check: RuntimeReady and not FirstInstall
 
 [Code]
 const
@@ -160,6 +164,7 @@ const
 var
   DownloadPage: TDownloadWizardPage;
   RuntimeNeeded: Boolean;   // decided once, when Setup starts
+  Fresh: Boolean;           // no Minimal PDF was installed when Setup started
   RuntimeHandled: Boolean;  // download and install already attempted
 
 // ---- Detecting the runtime ------------------------------------------------------------
@@ -215,6 +220,14 @@ begin
   Result := DesktopRuntimeInstalled();
 end;
 
+// Check function for the two "Launch Minimal PDF" entries: a first install opens the window with
+// its card about the default PDF viewer, an update does not. Setup's own uninstall entry, written
+// under the AppId for the current user, tells the two apart.
+function FirstInstall(): Boolean;
+begin
+  Result := Fresh;
+end;
+
 // ---- Installing the runtime -----------------------------------------------------------
 
 procedure WarnRuntimeMissing(const Reason: String);
@@ -267,6 +280,11 @@ end;
 
 function InitializeSetup(): Boolean;
 begin
+  Fresh := not RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{5361DD15-1105-41BF-8FE2-C65D8DE5349B}_is1');
+  if Fresh then
+    Log('No earlier install found: the window opens with --welcome')
+  else
+    Log('An earlier install was found: this is an update');
   RuntimeNeeded := not DesktopRuntimeInstalled();
   if RuntimeNeeded then
     Log(RuntimeName + ' not found in ' + DotNetRoot() + '; it will be downloaded from ' + RuntimeUrl)

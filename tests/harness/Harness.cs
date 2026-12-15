@@ -114,7 +114,7 @@ internal static class Program
     {
         ("basic", S_Basic), ("fit", S_FitSweep), ("zoom", S_ZoomTable), ("anchor", S_Anchor), ("keys", S_Keys),
         ("hud", S_Hud), ("errors", S_Errors), ("rapid", S_Rapid), ("close", S_CloseDuringRender),
-        ("big", S_BigPages), ("mixed", S_Mixed), ("long", S_Long), ("memory", S_Memory), ("tops", S_Tops), ("screen", S_Screen), ("mem2", S_Mem2), ("edge", S_Edge), ("limit", S_Limit), ("scan", S_Scan), ("stripes", S_Stripes),
+        ("big", S_BigPages), ("mixed", S_Mixed), ("long", S_Long), ("memory", S_Memory), ("tops", S_Tops), ("screen", S_Screen), ("mem2", S_Mem2), ("edge", S_Edge), ("limit", S_Limit), ("scan", S_Scan), ("stripes", S_Stripes), ("guide", S_Guide),
     };
 
     private static async Task RunAll(string dir, string[] which)
@@ -690,6 +690,61 @@ internal static class Program
         await Settle(v);
         View one = await Open(Path.Combine(dir, "one.pdf"));
         Check("badge: a one-page file says so", one.Hud.Text == "1 page", $"'{one.Hud.Text}'");
+    }
+
+    /// <summary>
+    /// The card of the first launch after Setup. It is shown here by the window's own ShowGuide, whatever opens
+    /// PDFs on this PC, and what a click or Enter would open is caught, so Windows Settings stays closed.
+    /// </summary>
+    private static async Task S_Guide(string dir)
+    {
+        View v = await Open(null);
+        Check("guide: an ordinary launch shows no card", H.F(v.W, "_guide") == null);
+        var opened = new List<string>();
+        H.Set(v.W, "_launch", new Action<string>(opened.Add));
+        H.M(v.W, "ShowGuide"); await Idle();
+        var card = H.F<Border>(v.W, "_guide");
+        Point at = card.TranslatePoint(new Point(0, 0), v.W);
+        Check("guide: the card stands 16 DIP from the window's top left corner", Math.Abs(at.X - 16) < 0.01 && Math.Abs(at.Y - 16) < 0.01, R(at.X) + ", " + R(at.Y));
+        double px = at.X * v.Dpi, py = at.Y * v.Dpi, pw = card.ActualWidth * v.Dpi, ph = card.ActualHeight * v.Dpi;
+        double off = new[] { px, py, pw, ph }.Max(d => Math.Abs(d - Math.Round(d)));
+        Check("guide: the card sits on the pixel grid", off < 0.01, $"{R(px)}, {R(py)}, {R(pw)} x {R(ph)} px");
+        Check("guide: the card is 280 DIP wide and stays inside the window", card.ActualWidth == 280 && at.Y + card.ActualHeight < v.W.ActualHeight, $"{R(card.ActualWidth)} x {R(card.ActualHeight)} DIP");
+        Check("guide: the card holds no button", !Descendants(card).Any(d => d is System.Windows.Controls.Primitives.ButtonBase));
+        Check("guide: the hint in the middle still shows", v.Hint.Visibility == Visibility.Visible, v.HintText);
+        await Task.Delay(400);
+        Check("guide: the card has faded in", card.Opacity > 0.99, "opacity " + R(card.Opacity));
+
+        Press(v, Key.Enter); await Idle();
+        bool win11 = Environment.OSVersion.Version.Build >= 22000;
+        string want = win11 ? "ms-settings:defaultapps?registeredAppUser=Minimal%20PDF" : "ms-settings:defaultapps";
+        Check("guide: Enter opens the Default apps page of Windows Settings", opened.Count == 1 && opened[0] == want, string.Join(" ", opened));
+        card.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseDownEvent });
+        await Idle();
+        Check("guide: a click on the card opens the same page", opened.Count == 2 && opened[1] == want, string.Join(" ", opened));
+        Check("guide: the card stays while the page is open", ReferenceEquals(H.F(v.W, "_guide"), card) && v.W.WindowState == WindowState.Normal);
+
+        Press(v, Key.Escape); await Idle();
+        Check("guide: Esc hides the card and leaves the window open", H.F(v.W, "_guide") == null && v.W.IsVisible);
+        await Task.Delay(400);
+        Check("guide: the hidden card is gone from the window", System.Windows.Media.VisualTreeHelper.GetParent(card) == null);
+        Press(v, Key.Enter); await Idle();
+        Check("guide: with the card gone, Enter opens nothing", opened.Count == 2, string.Join(" ", opened));
+
+        H.M(v.W, "ShowGuide"); await Idle();
+        await Load(v, Path.Combine(dir, "s3.pdf"));
+        Check("guide: opening a file removes the card", H.F(v.W, "_guide") == null && v.Pages.Count == 3, v.Pages.Count + " pages");
+        v.W.Close();
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (DependencyObject d in Descendants(child)) yield return d;
+        }
     }
 
     private static async Task S_Errors(string dir)

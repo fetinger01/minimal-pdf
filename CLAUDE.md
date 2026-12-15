@@ -28,7 +28,7 @@ Every change is checked against all seven. A request that would break one is ans
 
 ## Working here
 
-- The app is five files at the root: `MinimalPdf.csproj`, `app.manifest`, `app.ico`, `Program.cs` and `ViewerWindow.cs`.
+- The app is six files at the root: `MinimalPdf.csproj`, `app.manifest`, `app.ico`, `Program.cs`, `ViewerWindow.cs` and `Guide.cs`, the card about the default PDF viewer that the window shows when Setup opens it with `--welcome` after a first install.
 - Build what a release ships with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Arch x64 -Version 0.0.0-dev`, or `pwsh -File` where PowerShell 7 is installed. It needs the .NET 10 SDK and Inno Setup 6, and writes to `dist\release`. Without Inno Setup, add `-Stage Publish` to get `MinimalPdf.exe` alone in `dist\publish\x64`.
 - Test on real Windows and report exactly what happened: what was built, what was run, what was seen, and what was not checked. `tests\harness\run.ps1` drives the real window through its checks in about three minutes, and `scripts\test-install.ps1` installs, opens and uninstalls a built installer; CI runs the second, for x64, on every push that touches the code.
 - The names are fixed: product Minimal PDF, program `MinimalPdf.exe`, winget id and ProgId `MinimalSoftware.MinimalPDF`, Scoop and Chocolatey id `minimal-pdf`. The Inno Setup AppId never changes. The reference table at the end of `docs/RELEASING.md` lists them all.

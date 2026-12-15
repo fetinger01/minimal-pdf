@@ -18,7 +18,7 @@ Minimal PDF is made for Windows 11, on x64 and Arm64 PCs. Every change is instal
 
 Every release lists SHA-256 hashes in `SHA256SUMS.txt`. Early releases are not code-signed yet, so you are warned twice, by your browser and then by Windows. If your browser holds the download back as uncommon, choose **Keep**; in Edge, open the download's menu, then **Keep**, **Show more** and **Keep anyway**. Windows SmartScreen then shows "Windows protected your PC" the first time you run the file: choose **More info**, then **Run anyway**. If Smart App Control is on (Windows Security → App & browser control), Windows blocks unsigned apps and offers no way past it; Minimal PDF will run there once releases are signed.
 
-**Make it your default PDF app.** Windows lets only you change the default. Right-click a PDF, choose **Open with** → **Choose another app**, pick **Minimal PDF** and select **Always**. With the installer version you can also go to Settings → Apps → Default apps → Minimal PDF.
+**Make it your default PDF app.** Windows lets only you change the default. Right-click a PDF, choose **Open with** → **Choose another app**, pick **Minimal PDF** and select **Always**. With the installer version you can also go to Settings → Apps → Default apps → Minimal PDF. After a first install the window opens with a card in its top left corner that shows these steps: click it, or press `Enter`, and Windows opens that page. The card leaves when you open a PDF, press `Esc` or make the choice, and nothing is stored to remember it.
 
 ## Controls
 

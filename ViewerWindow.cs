@@ -71,6 +71,8 @@ internal sealed class ViewerWindow : Window
     private readonly TextBlock _hud;
     private readonly Border _hudBox;
     private readonly Rectangle _thumb;
+    private readonly Grid _root;
+    private DefaultGuide? _guide;                      // the card of the first launch after Setup, while it shows; see DefaultGuide
     private readonly DispatcherTimer _hudTimer;
     private readonly DispatcherTimer _thumbTimer;
     private readonly DispatcherTimer _zoomSettle;
@@ -128,7 +130,9 @@ internal sealed class ViewerWindow : Window
     private const long CollectThreshold = 32L * 1024 * 1024;
     private long _releasedBytes;   // bitmap bytes dropped since the last forced collection
 
-    public ViewerWindow(string? file)
+    /// <param name="file">The PDF to open, if any.</param>
+    /// <param name="welcome">Setup opened this window at the end of a first install; see <see cref="DefaultGuide"/>.</param>
+    public ViewerWindow(string? file, bool welcome = false)
     {
         Title = "Minimal PDF";
         WindowStyle = WindowStyle.None;
@@ -217,12 +221,12 @@ internal sealed class ViewerWindow : Window
             Opacity = 0,
         };
 
-        var root = new Grid();
-        root.Children.Add(_scroll);
-        root.Children.Add(_hint);
-        root.Children.Add(_thumb);
-        root.Children.Add(_hudBox);
-        Content = root;
+        _root = new Grid();
+        _root.Children.Add(_scroll);
+        _root.Children.Add(_hint);
+        _root.Children.Add(_thumb);
+        _root.Children.Add(_hudBox);
+        Content = _root;
 
         _hudTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1100) };
         _hudTimer.Tick += (_, _) => { _hudTimer.Stop(); FadeOut(_hudBox); };
@@ -244,6 +248,14 @@ internal sealed class ViewerWindow : Window
         {
             Focus();
             if (!string.IsNullOrWhiteSpace(file)) _ = LoadFileAsync(file);
+            else if (welcome && !DefaultGuide.IsDefault()) ShowGuide();
+        };
+        // Back from Windows Settings with the choice made, the card has nothing left to say.
+        Activated += (_, _) =>
+        {
+            if (_guide == null || !DefaultGuide.IsDefault()) return;
+            HideGuide();
+            ShowHud("Now your PDF viewer");
         };
         Closed += (_, _) => Unload();
         _scroll.ScrollChanged += OnScrollChanged;
@@ -415,6 +427,7 @@ internal sealed class ViewerWindow : Window
 
     private async Task LoadFileAsync(string path)
     {
+        HideGuide();
         Unload();
         Title = "Minimal PDF";   // the taskbar must not go on naming the file that is gone
         int gen = _docGen;
@@ -572,6 +585,33 @@ internal sealed class ViewerWindow : Window
                      "Ctrl+wheel or Ctrl + / −  zoom      Ctrl+0  fit width      Ctrl+1  100%\n" +
                      "drag  pan      Ctrl+drag  move window      double-click  maximize      Esc  close";
         _hint.Visibility = Visibility.Visible;
+    }
+
+    // ---- the card of the first launch; see DefaultGuide --------------------------------------
+
+    private Action<string> _launch = uri =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose();
+
+    private void ShowGuide()
+    {
+        if (_guide != null) return;
+        _guide = new DefaultGuide();
+        _root.Children.Add(_guide);
+    }
+
+    private void HideGuide()
+    {
+        if (_guide == null) return;
+        DefaultGuide card = _guide;
+        _guide = null;
+        card.Leave(() => _root.Children.Remove(card));
+    }
+
+    /// <summary>Opens the page of Windows Settings where the default PDF viewer is chosen. The card stays, to be read beside it.</summary>
+    private void OpenDefaultApps()
+    {
+        try { _launch(DefaultGuide.SettingsUri); }
+        catch (Exception) { ShowHud("Couldn't open Windows Settings"); }
     }
 
     private void OpenDialog()
@@ -1177,6 +1217,12 @@ internal sealed class ViewerWindow : Window
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton != MouseButton.Left) return;
+        if (_guide != null && IsOn(_guide, e.OriginalSource as DependencyObject))
+        {
+            if (e.ClickCount == 1) OpenDefaultApps();
+            e.Handled = true;
+            return;
+        }
         if (e.ClickCount == 2 && !_movedWindow)
         {
             ToggleMaximize();
@@ -1242,6 +1288,16 @@ internal sealed class ViewerWindow : Window
         return false;
     }
 
+    private static bool IsOn(DependencyObject ancestor, DependencyObject? d)
+    {
+        while (d != null)
+        {
+            if (ReferenceEquals(d, ancestor)) return true;
+            d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        }
+        return false;
+    }
+
     private void OnKey(object sender, KeyEventArgs e)
     {
         ModifierKeys mods = Keyboard.Modifiers;
@@ -1256,6 +1312,15 @@ internal sealed class ViewerWindow : Window
         bool held = e.IsRepeat || (ComponentDispatcher.CurrentKeyboardMessage.lParam.ToInt64() & 0x40000000) != 0;
         if (held && (key == Key.Escape || key == Key.F11 || (ctrl && (key == Key.W || key == Key.O))))
         {
+            e.Handled = true;
+            return;
+        }
+        // While the card of the first launch shows, Enter does what a click on it does, and Esc hides it
+        // and leaves the window open.
+        if (_guide != null && !ctrl && (key == Key.Enter || key == Key.Escape))
+        {
+            if (key == Key.Enter && !held) OpenDefaultApps();
+            if (key == Key.Escape) HideGuide();
             e.Handled = true;
             return;
         }
