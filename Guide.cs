@@ -18,7 +18,7 @@ namespace MinimalPdf;
 /// It is part of the empty window, as the hint in the middle is: it has no button, it leaves when a file
 /// opens, when Esc is pressed or when Windows reports the choice made, and nothing remembers that it was
 /// shown. The window is told to show it by Setup, with --welcome on the command line.
-/// It is drawn as a pane of glass: square corners, an outline one device pixel wide, the grey of the window
+/// It is drawn as a pane of glass: round corners, an outline one device pixel wide, the grey of the window
 /// showing through, light type, and a drawing made of the same one-pixel lines.
 /// </summary>
 internal sealed class DefaultGuide : Border
@@ -26,6 +26,7 @@ internal sealed class DefaultGuide : Border
     public const double CardWidth = 256;           // DIPs
     public const double CardMargin = 16;           // DIPs from the window's left and top edges
     private const double Pad = 14;                 // DIPs between the outline and what it holds
+    private const double CardRadius = 12;          // DIPs; the shapes inside have smaller corners, as they are smaller
     private const double StageWidth = CardWidth - 2 * Pad;
     private const double StageHeight = 120;
     private const double LoopSeconds = 8;          // the drawing plays its three clicks and starts over
@@ -50,6 +51,7 @@ internal sealed class DefaultGuide : Border
         VerticalAlignment = VerticalAlignment.Top;
         Background = Glass;
         BorderBrush = Brushes.Black;
+        CornerRadius = new CornerRadius(CardRadius);
         Padding = new Thickness(Pad);
         Cursor = Cursors.Hand;
         SnapsToDevicePixels = true;
@@ -179,10 +181,10 @@ internal sealed class DefaultGuide : Border
         var canvas = new Canvas { Width = StageWidth, Height = StageHeight };
 
         // The row of the file type, with the program that opens it now.
-        Put(canvas, Frame(StageWidth, 30, Ink), 0, 0);
+        Put(canvas, Frame(StageWidth, 30, 6, Ink), 0, 0);
         Put(canvas, Words(".pdf", 12, Ink), 10, 7);
         var other = new Canvas();
-        Put(other, Frame(11, 11, Faint), 96, 10);
+        Put(other, Frame(11, 11, 3, Faint), 96, 10);
         Put(other, Rule(44, Faint), 114, 15);
         canvas.Children.Add(other);
         var ours = new Canvas { Opacity = 0 };
@@ -193,10 +195,10 @@ internal sealed class DefaultGuide : Border
 
         // The list that the row opens.
         var list = new Canvas { Opacity = 0, RenderTransform = new TranslateTransform(0, -4) };
-        Put(list, Frame(StageWidth, 84, Ink), 0, 36);
-        Put(list, Frame(11, 11, Faint), 10, 47);
+        Put(list, Frame(StageWidth, 84, 6, Ink), 0, 36);
+        Put(list, Frame(11, 11, 3, Faint), 10, 47);
         Put(list, Rule(44, Faint), 28, 52);
-        var pick = new Border { Width = StageWidth - 8, Height = 24, Background = Pick, Opacity = 0 };
+        var pick = new Border { Width = StageWidth - 8, Height = 24, CornerRadius = new CornerRadius(4), Background = Pick, Opacity = 0 };
         Put(list, pick, 4, 62);
         Put(list, Glyph(), 10, 67);
         Put(list, Words("Minimal PDF", 12, Ink), 28, 66);
@@ -253,9 +255,16 @@ internal sealed class DefaultGuide : Border
         on.Children.Add(what);
     }
 
-    /// <summary>An empty rectangle with an outline one device pixel wide.</summary>
-    private Border Frame(double width, double height, Brush line) =>
-        new() { Width = width, Height = height, BorderBrush = line, BorderThickness = new Thickness(_px), SnapsToDevicePixels = true };
+    /// <summary>An empty rectangle with round corners and an outline one device pixel wide.</summary>
+    private Border Frame(double width, double height, double radius, Brush line) => new()
+    {
+        Width = width,
+        Height = height,
+        CornerRadius = new CornerRadius(radius),
+        BorderBrush = line,
+        BorderThickness = new Thickness(_px),
+        SnapsToDevicePixels = true,
+    };
 
     /// <summary>A level line one device pixel high.</summary>
     private Border Rule(double width, Brush line) =>
@@ -267,7 +276,7 @@ internal sealed class DefaultGuide : Border
     /// <summary>The words Set default in their box, as Windows shows them, outlined or filled.</summary>
     private Border Pill(Brush fill, Brush ink)
     {
-        Border box = Frame(68, 20, Ink);
+        Border box = Frame(68, 20, 5, Ink);
         box.Background = fill;
         box.Child = new TextBlock
         {
@@ -285,9 +294,9 @@ internal sealed class DefaultGuide : Border
         Data = Geometry.Parse(figure),
         Stroke = brush,
         StrokeThickness = 1,
-        StrokeStartLineCap = PenLineCap.Square,
-        StrokeEndLineCap = PenLineCap.Square,
-        StrokeLineJoin = PenLineJoin.Miter,
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round,
+        StrokeLineJoin = PenLineJoin.Round,
     };
 
     /// <summary>The page with the folded corner of app.ico, 14 DIPs high, in outline.</summary>
@@ -299,7 +308,7 @@ internal sealed class DefaultGuide : Border
         Stretch = Stretch.Uniform,
         Stroke = Ink,
         StrokeThickness = 1,
-        StrokeLineJoin = PenLineJoin.Miter,
+        StrokeLineJoin = PenLineJoin.Round,
     };
 
     private static Ellipse Ring(Canvas on, Point at)

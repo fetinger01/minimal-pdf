@@ -711,8 +711,8 @@ internal static class Program
         Check("guide: the card sits on the pixel grid", off < 0.01, $"{R(px)}, {R(py)}, {R(pw)} x {R(ph)} px");
         Check("guide: the card is as wide as it says and stays inside the window", card.ActualWidth == DefaultGuide.CardWidth && at.Y + card.ActualHeight < v.W.ActualHeight, $"{R(card.ActualWidth)} x {R(card.ActualHeight)} DIP");
         Thickness line = card.BorderThickness;
-        Check("guide: the outline is one device pixel wide on every side, and the corners are square",
-              new[] { line.Left, line.Top, line.Right, line.Bottom }.All(t => Math.Abs(t * v.Dpi - 1) < 0.001) && card.CornerRadius == new CornerRadius(0),
+        Check("guide: the outline is one device pixel wide on every side, and the corners are round",
+              new[] { line.Left, line.Top, line.Right, line.Bottom }.All(t => Math.Abs(t * v.Dpi - 1) < 0.001) && card.CornerRadius.TopLeft >= 8 && card.CornerRadius == new CornerRadius(card.CornerRadius.TopLeft),
               R(line.Left * v.Dpi) + " px");
         Check("guide: every line of the drawing is one device pixel wide", Descendants(card).OfType<Border>().All(b => b.BorderThickness == new Thickness(0) || Math.Abs(b.BorderThickness.Left * v.Dpi - 1) < 0.001));
         Check("guide: the type is light", Descendants(card).OfType<TextBlock>().All(t => t.FontWeight == FontWeights.Light));
