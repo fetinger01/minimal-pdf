@@ -1,33 +1,56 @@
-﻿# Generates app.ico (a plain document glyph) with PNG-compressed entries at several sizes.
+﻿# Generates app.ico (a red page with a darker folded corner) with PNG-compressed entries at several sizes,
+# and assets\minimal-pdf.png, the same picture at 256 pixels, which package managers show.
 Add-Type -AssemblyName System.Drawing
+$red  = [System.Drawing.Color]::FromArgb(255, 228, 103, 74)   # the page: #E4674A, the coral of minimalsoftware.org
+$deep = [System.Drawing.Color]::FromArgb(255, 180, 71, 45)    # the folded corner: #B4472D
+function Snap([double]$v) { return [int][Math]::Round($v, [MidpointRounding]::AwayFromZero) }
 function Draw([int]$size) {
   $bmp = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
   $g.Clear([System.Drawing.Color]::Transparent)
+  # The page is 20 by 28 on a grid of 32. At every size its width and height are even numbers of pixels and it sits
+  # in the middle, so its four sides fall between pixels and stay sharp. Only the fold and the corners are smoothed.
   $s = $size / 32.0
-  $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-  $pts = [System.Drawing.PointF[]]@(
-    (New-Object System.Drawing.PointF (7*$s), (3*$s)),
-    (New-Object System.Drawing.PointF (19*$s), (3*$s)),
-    (New-Object System.Drawing.PointF (25*$s), (9*$s)),
-    (New-Object System.Drawing.PointF (25*$s), (29*$s)),
-    (New-Object System.Drawing.PointF (7*$s), (29*$s)))
-  $path.AddPolygon($pts)
-  $fill = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 250, 250, 250))
-  $g.FillPath($fill, $path)
-  $penW = [Math]::Max(1.0, 1.3*$s)
-  $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 60, 60, 60)), $penW
-  $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-  $g.DrawPath($pen, $path)
-  $fold = [System.Drawing.PointF[]]@(
-    (New-Object System.Drawing.PointF (19*$s), (3*$s)),
-    (New-Object System.Drawing.PointF (19*$s), (9*$s)),
-    (New-Object System.Drawing.PointF (25*$s), (9*$s)))
-  $g.DrawLines($pen, $fold)
-  $lp = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 160, 160, 160)), ([Math]::Max(1.0, 1.5*$s))
-  $lp.StartCap = [System.Drawing.Drawing2D.LineCap]::Round; $lp.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-  foreach ($y in 14, 18, 22) { $g.DrawLine($lp, [single](11*$s), [single]($y*$s), [single](21*$s), [single]($y*$s)) }
+  $h = 2 * (Snap (14 * $s))
+  $w = 2 * (Snap ($h * 5 / 14.0))
+  [single]$x0 = ($size - $w) / 2
+  [single]$y0 = ($size - $h) / 2
+  [single]$x1 = $x0 + $w
+  [single]$y1 = $y0 + $h
+  [single]$r  = 1.5 * $s                 # the radius of the round corners
+  [single]$d  = 2 * $r
+  [single]$xf = $x1 - (Snap (6.5 * $s))  # where the fold meets the top side
+  [single]$yf = $y0 + ($x1 - $xf)        # and the right side
+  [single]$xa = $x0 + $r
+  [single]$xb = $x1 - $d
+  [single]$yb = $y1 - $d
+  [single]$yr = $y1 - $r
+  [single]$a0 = 0
+  [single]$a90 = 90
+  [single]$a180 = 180
+  $page = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $page.AddLine($xa, $y0, $xf, $y0)
+  $page.AddLine($xf, $y0, $x1, $yf)
+  $page.AddLine($x1, $yf, $x1, $yr)
+  $page.AddArc($xb, $yb, $d, $d, $a0, $a90)
+  $page.AddArc($x0, $yb, $d, $d, $a90, $a90)
+  $page.AddArc($x0, $y0, $d, $d, $a180, $a90)
+  $page.CloseFigure()
+  $fill = New-Object System.Drawing.SolidBrush $red
+  $g.FillPath($fill, $page)
+  # The folded corner lies on the page, under the cut.
+  [single]$xc = $xf + $r
+  [single]$yc = $yf - $d
+  $fold = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $fold.AddLine($xf, $y0, $x1, $yf)
+  $fold.AddLine($x1, $yf, $xc, $yf)
+  $fold.AddArc($xf, $yc, $d, $d, $a90, $a90)
+  $fold.CloseFigure()
+  $shade = New-Object System.Drawing.SolidBrush $deep
+  $g.FillPath($shade, $fold)
+  $shade.Dispose(); $fill.Dispose(); $fold.Dispose(); $page.Dispose()
   $g.Dispose()
   return $bmp
 }
@@ -55,3 +78,6 @@ foreach ($p in $pngs) { $bw.Write([byte[]]$p) }
 $bw.Flush()
 [System.IO.File]::WriteAllBytes((Join-Path $PSScriptRoot "app.ico"), $out.ToArray())
 Write-Host ("app.ico written: " + $out.Length + " bytes")
+$big = $pngs[$sizes.Count - 1]
+[System.IO.File]::WriteAllBytes((Join-Path $PSScriptRoot "assets\minimal-pdf.png"), [byte[]]$big)
+Write-Host ("assets\minimal-pdf.png written: " + $big.Length + " bytes")

@@ -8,7 +8,7 @@ The whole path from an empty repository to a merged winget package. Sections 1 a
 
 The app is six files in the repository root: `MinimalPdf.csproj`, `app.manifest`, `app.ico`, `Program.cs`, `ViewerWindow.cs` and `Guide.cs`. Release 1.0.0 ships this read-only viewer: it shows PDFs and never writes to them. Highlighting follows in 1.1.
 
-The build passes the assembly name and the product details, so the program comes out as `MinimalPdf.exe` whatever the project file says, and `app.ico` also becomes the installer's icon. `make-icon.ps1` regenerates `app.ico`; the build doesn't use it.
+The build passes the assembly name and the product details, so the program comes out as `MinimalPdf.exe` whatever the project file says, and `app.ico` also becomes the installer's icon. `make-icon.ps1` regenerates `app.ico`, a red page with a darker folded corner, and the same picture for package managers, `assets\minimal-pdf.png`; the build doesn't use it.
 
 The project sits at the root and compiles every `.cs` file below it. `MinimalPdf.csproj` therefore excludes `tests/`, where the harness lives, and any other folder of code needs the same.
 
@@ -31,7 +31,7 @@ minimal-pdf/
   Program.cs               <- app
   ViewerWindow.cs          <- app
   Guide.cs                 <- app
-  make-icon.ps1            regenerates app.ico
+  make-icon.ps1            regenerates app.ico and assets/minimal-pdf.png
   LICENSE  THIRD-PARTY-NOTICES.md  README.md  CONTRIBUTING.md  SECURITY.md
 ```
 
@@ -102,6 +102,7 @@ The run takes about ten minutes.
    - Run it again on a fresh snapshot, press **Stop download** and answer **Yes**: Setup returns to the Ready page with nothing installed. Press **Install** again and the download starts over.
    - On this first install the window opens with the card about the default PDF viewer in its top left corner, and its drawing plays. Click the card: Windows Settings opens on Minimal PDF's page, or on Default apps on Windows 10. Choose **.pdf**, **Minimal PDF** and **Set default**, come back to the window, and the card leaves with the badge "Now your PDF viewer". Run Setup once more over the install: the window opens without the card.
    - Right-click a PDF → **Open with** lists Minimal PDF.
+   - The icon is a red page with a darker folded corner: on Setup's window, in the Start menu, on the taskbar while the window is open, in Installed apps and, once Minimal PDF is the default viewer, on PDFs in File Explorer. On a PC that had an earlier build, Windows can go on showing the old icon until you sign out and in again.
    - Open a PDF, zoom and scroll through it, and close it. Its modified date in File Explorer stays the same.
    - Settings → Apps → Installed apps → Minimal PDF → Uninstall, once with a PDF still open in Minimal PDF: the window closes, and the Start menu entry, the *Open with* entry and the program folder disappear.
    - Silent install and uninstall, in PowerShell, from a prompt that is not elevated. Without the runtime, expect one permission prompt from Microsoft's installer; decline it on a second run, and Setup still ends with exit code 0 while its log says the runtime was not installed:
