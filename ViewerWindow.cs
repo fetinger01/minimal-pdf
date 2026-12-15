@@ -595,7 +595,7 @@ internal sealed class ViewerWindow : Window
     private void ShowGuide()
     {
         if (_guide != null) return;
-        _guide = new DefaultGuide();
+        _guide = new DefaultGuide(_dpi);
         _root.Children.Add(_guide);
     }
 
